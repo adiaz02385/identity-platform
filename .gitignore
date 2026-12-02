@@ -16,7 +16,6 @@
 /public/build
 /public/hot
 /public/storage
-/public/images/branding/identity-platform-mark.png
 /storage/*.key
 /storage/pail
 /vendor
