@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\Organization;
+use App\Models\PlatformSetting;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,36 @@ class AdminController
                 ->orderByDesc('security_events.created_at')
                 ->limit(100)
                 ->get(),
+            'platformSetting' => PlatformSetting::current(),
         ]);
+    }
+
+    public function updatePlatformSettings(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+        ]);
+
+        $setting = PlatformSetting::query()->firstOrNew(['id' => 1]);
+        $setting->name = $data['name'];
+
+        if ($request->hasFile('logo')) {
+            $directory = public_path('images/branding');
+
+            if (! is_dir($directory)) {
+                mkdir($directory, 0755, true);
+            }
+
+            $filename = 'logo-'.Str::uuid().'.'.$request->file('logo')->extension();
+            $request->file('logo')->move($directory, $filename);
+            $setting->logo_path = 'images/branding/'.$filename;
+        }
+
+        $setting->save();
+        $this->audit($request, 'admin.platform_branding.updated', ['platform_setting_id' => $setting->id]);
+
+        return back()->with('status', 'La identidad visual de la plataforma se actualizó.');
     }
 
     public function storeUser(Request $request): RedirectResponse

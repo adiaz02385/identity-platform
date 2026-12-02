@@ -11,7 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->redirectGuestsTo(fn (): string => route('identity.login'));
+        $middleware->appendToGroup('web', \App\Http\Middleware\RedirectAfterTotpChallenge::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

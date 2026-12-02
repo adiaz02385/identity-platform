@@ -1,53 +1,12 @@
 <!doctype html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
-    <title>Portal de aplicaciones</title>
-    <style>
-        :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #152238; background: #f4f7fb; }
-        * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; }
-        header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.25rem max(1.5rem, calc((100vw - 1100px) / 2)); background: #102b4e; color: white; }
-        .brand { font-weight: 700; letter-spacing: .02em; }
-        .identity { color: #d8e6f6; font-size: .92rem; }
-        main { width: min(1100px, calc(100% - 3rem)); margin: 4rem auto; }
-        .eyebrow { color: #2764a5; font-weight: 700; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; }
-        h1 { margin: .5rem 0; font-size: clamp(2rem, 5vw, 3.2rem); }
-        .intro { color: #53657c; max-width: 620px; line-height: 1.6; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-top: 2rem; }
-        .card { display: flex; flex-direction: column; min-height: 190px; padding: 1.4rem; border: 1px solid #dce5ef; border-radius: 16px; background: white; box-shadow: 0 8px 24px #18365a0a; }
-        .card h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
-        .card p { margin: 0 0 1.5rem; color: #64748b; line-height: 1.5; }
-        .card a { align-self: flex-start; margin-top: auto; color: #145ca8; font-weight: 700; text-decoration: none; }
-        .empty { margin-top: 2rem; padding: 1.5rem; border: 1px dashed #b9c8d9; border-radius: 14px; color: #53657c; background: #fff; }
-        @media (max-width: 600px) { header { align-items: flex-start; flex-direction: column; } main { margin-top: 2.5rem; } }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="brand">Identidad corporativa</div>
-        <nav class="identity">{{ auth('identity')->user()->name }} · <a href="{{ route('oidc.logout') }}" style="color:inherit">Cerrar sesión</a>@if (auth('identity')->user()->role === 'admin') · <a href="{{ route('admin.index') }}" style="color:inherit">Administración</a>@endif</nav>
-    </header>
-    <main>
-        <div class="eyebrow">Portal de aplicaciones</div>
-        <h1>Hola, {{ auth('identity')->user()->given_name }}</h1>
-        <p class="intro">Accede a las herramientas habilitadas para tu cuenta. Si necesitas una aplicación, solicita acceso al administrador de tu organización.</p>
-
-        @if ($applications->isNotEmpty())
-            <section class="grid" aria-label="Aplicaciones disponibles">
-                @foreach ($applications as $application)
-                    <article class="card">
-                        <h2>{{ $application->name }}</h2>
-                        <p>{{ $application->description }}</p>
-                        <a href="{{ $application->url }}" target="_blank" rel="noopener noreferrer">Abrir aplicación <span aria-hidden="true">↗</span></a>
-                    </article>
-                @endforeach
-            </section>
-        @else
-            <div class="empty">Todavía no tienes aplicaciones asignadas.</div>
-        @endif
+<html lang="es" class="h-full" x-data="{ dark: localStorage.getItem('identity-theme') === 'dark' }" x-init="$watch('dark', value => { document.documentElement.classList.toggle('dark', value); localStorage.setItem('identity-theme', value ? 'dark' : 'light') }); document.documentElement.classList.toggle('dark', dark)">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Portal de aplicaciones · {{ $platformSetting->name }}</title>@fluxAppearance @vite(['resources/css/app.css', 'resources/js/app.jsx'])</head>
+<body class="min-h-full bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100">
+    <header class="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"><div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-8"><a href="{{ route('portal') }}" class="flex items-center gap-3">@if ($platformSetting->logoUrl())<img src="{{ $platformSetting->logoUrl() }}" alt="" class="size-9 rounded-lg object-contain">@else<span class="grid size-9 place-items-center rounded-xl bg-blue-700 text-white"><flux:icon name="shield-check" class="size-5" /></span>@endif<span class="text-sm font-semibold">{{ $platformSetting->name }}</span></a><div class="flex items-center gap-3"><span class="hidden text-sm text-slate-500 sm:block">{{ auth('identity')->user()->name }}</span><button type="button" @click="dark = !dark" class="rounded-lg border border-slate-200 p-2 text-slate-600 dark:border-slate-700 dark:text-slate-300" aria-label="Cambiar tema"><flux:icon x-show="!dark" name="moon" class="size-4" /><flux:icon x-show="dark" name="sun" class="size-4" /></button>@if (auth('identity')->user()->role === 'admin')<a href="{{ route('admin.index') }}" class="hidden rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 sm:block dark:text-slate-300 dark:hover:bg-slate-800">Administración</a>@endif<a href="{{ route('oidc.logout') }}" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Cerrar sesión"><flux:icon name="arrow-right-start-on-rectangle" class="size-5" /></a></div></div></header>
+    <main class="mx-auto max-w-7xl px-4 py-12 sm:px-8"><div class="mb-9 max-w-2xl"><p class="text-xs font-semibold uppercase tracking-[.16em] text-blue-700 dark:text-blue-300">ESPACIO DE TRABAJO</p><h1 class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Hola, {{ auth('identity')->user()->given_name }}</h1><p class="mt-3 text-base leading-7 text-slate-500 dark:text-slate-400">Accede de forma segura a las herramientas habilitadas para tu cuenta. Si necesitas otra aplicación, contacta al administrador de tu organización.</p></div>
+        <div class="mb-4 flex items-center justify-between"><h2 class="text-lg font-semibold">Tus aplicaciones</h2><span class="text-sm text-slate-500">{{ $applications->count() }} disponibles</span></div>
+        @if ($applications->isNotEmpty())<section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Aplicaciones disponibles">@foreach ($applications as $application)<article class="group flex min-h-56 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-800"><div class="mb-5 flex items-start justify-between"><span class="grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><flux:icon name="squares-plus" class="size-5" /></span><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Disponible</span></div><h3 class="text-base font-semibold">{{ $application->name }}</h3><p class="mt-2 flex-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ $application->description ?: 'Aplicación segura conectada a tu identidad corporativa.' }}</p><a href="{{ $application->url }}" target="_blank" rel="noopener noreferrer" class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-800 dark:text-blue-300">Abrir aplicación <flux:icon name="arrow-top-right-on-square" class="size-4 transition group-hover:translate-x-0.5" /></a></article>@endforeach</section>@else<div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900"><span class="mx-auto grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-slate-800"><flux:icon name="squares-plus" class="size-6" /></span><h2 class="mt-4 font-semibold">Todavía no tienes aplicaciones</h2><p class="mt-2 text-sm text-slate-500">Solicita acceso al administrador de tu organización para ver tus herramientas aquí.</p></div>@endif
+        <footer class="mt-12 flex items-center gap-2 border-t border-slate-200 pt-5 text-xs text-slate-500 dark:border-slate-800"><flux:icon name="lock-closed" class="size-4 text-emerald-600" /> Acceso protegido con autenticación multifactor</footer>
     </main>
-</body>
-</html>
+    @livewireScripts @fluxScripts
+</body></html>

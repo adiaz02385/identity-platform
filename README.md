@@ -62,6 +62,23 @@ El `issuer` se fija con `OIDC_ISSUER`; las URLs publicadas en discovery salen de
 
 El proveedor emite OIDC y completa MFA antes de crear la sesión federada. Los claims de nombre y correo están conectados al modelo de usuario y `amr` refleja los factores verificados por el paquete. Antes de una integración real, Inchcape debe confirmar que acepta este proveedor, el perfil OIDC, `acr`/`amr`, los algoritmos, los endpoints y el flujo de logout. SAML no está implementado en esta primera entrega.
 
-## Desarrollo local
+## Desarrollo local con XAMPP
 
-El flujo soportado es Docker Compose para que PostgreSQL, Redis y el runtime coincidan con el despliegue. Laravel 13 requiere PHP 8.3 o posterior; `laravel-oidc` requiere PHP 8.4, sodium, PostgreSQL/SQLite compatible y HTTPS en ambientes publicados. Si ejecutas Composer con PHP de XAMPP, habilita `extension=sodium` en `php.ini`.
+Para desarrollo sin Docker puedes usar PHP 8.4 de XAMPP y un PostgreSQL local. Configura `.env` con `APP_ENV=local`, `APP_DEBUG=true`, `APP_URL=http://127.0.0.1:8000`, `OIDC_ISSUER=http://127.0.0.1:8000`, `DB_CONNECTION=pgsql`, `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=identity`, `DB_USERNAME=postgres` y la contraseña local de PostgreSQL. Mantén `SESSION_DRIVER=file`, `SESSION_SECURE_COOKIE=false`, `CACHE_STORE=file` y `QUEUE_CONNECTION=sync` para no necesitar Redis en desarrollo.
+
+Habilita `extension=sodium` en `D:\xampp\php\php.ini` y confirma que `pdo_pgsql` está activo con `php -m`. Con PostgreSQL iniciado, ejecuta:
+
+```powershell
+php artisan migrate --force
+php artisan db:seed
+npm ci
+npm run build
+php artisan identity:user admin@tuempresa.cl --admin
+php artisan serve --host=127.0.0.1 --port=8000
+```
+
+Abre `http://127.0.0.1:8000`. En el primer acceso el administrador debe enrolar TOTP. `.env` está excluido de Git. Para Docker, usa la configuración PostgreSQL/Redis de `.env.example`; la contraseña de desarrollo local no debe reutilizarse en producción.
+
+El seeder crea una organización de ejemplo y las aplicaciones **Dealer Portal** (`https://portal.example.com`) y **BI** (`https://bi.example.com`). Cambia esas URLs desde Administración antes de asignarlas o usarlas.
+
+Laravel 13 requiere PHP 8.3 o posterior; `bambamboole/laravel-oidc` requiere PHP 8.4 y sodium. Los despliegues publicados deben usar HTTPS.

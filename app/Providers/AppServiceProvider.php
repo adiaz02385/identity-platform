@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Modules\Identity\Claims\IdentityClaimsResolver;
+use App\Layouts\IdentityAuthLayout;
 use App\Http\Middleware\EnsureIdentityIsActive;
 use Bambamboole\LaravelOidc\Server\Scopes\Contracts\ClaimsResolver;
 use Illuminate\Support\ServiceProvider;
+use Lattice\Core\Facades\Lattice;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
             ...$screenMiddleware,
             EnsureIdentityIsActive::class,
         ]);
+        // Lattice's locale middleware otherwise only allows English and can
+        // override APP_LOCALE based on the browser's Accept-Language header.
+        $this->app['config']->set('lattice.i18n.locales', ['es']);
     }
 
     /**
@@ -27,5 +32,6 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->singleton(ClaimsResolver::class, IdentityClaimsResolver::class);
+        Lattice::layouts(IdentityAuthLayout::class);
     }
 }

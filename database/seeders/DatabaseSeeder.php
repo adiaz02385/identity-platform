@@ -14,6 +14,11 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call([
+            DemoPortalSeeder::class,
+            PlatformBrandingSeeder::class,
+        ]);
+
         // Real accounts are created through the administrator workflow.
     }
 }

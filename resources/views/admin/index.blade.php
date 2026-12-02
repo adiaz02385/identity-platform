@@ -1,115 +1,113 @@
-<!doctype html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Administración de identidad</title>
-    <style>
-        :root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #152238; background: #f4f7fb; }
-        * { box-sizing: border-box; }
-        body { margin: 0; }
-        header { padding: 1rem max(1.25rem, calc((100vw - 1200px) / 2)); background: #102b4e; color: #fff; display: flex; justify-content: space-between; align-items: center; }
-        header a { color: #fff; }
-        main { width: min(1200px, calc(100% - 2.5rem)); margin: 2.5rem auto; }
-        h1 { margin: 0 0 .4rem; font-size: 2rem; }
-        .lead { color: #617189; margin: 0 0 2rem; }
-        .notice { margin: 1rem 0; padding: .8rem 1rem; border-radius: 8px; background: #e8f5ec; color: #17663a; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; align-items: start; }
-        section { border: 1px solid #dce5ef; border-radius: 14px; background: white; padding: 1.2rem; }
-        h2 { font-size: 1.1rem; margin: 0 0 1rem; }
-        label { display: block; margin: .75rem 0 .3rem; font-size: .85rem; font-weight: 650; }
-        input, select, textarea { width: 100%; border: 1px solid #cbd6e2; border-radius: 7px; padding: .65rem .7rem; font: inherit; background: #fff; }
-        button { border: 0; border-radius: 7px; background: #145ca8; color: white; padding: .7rem 1rem; margin-top: 1rem; font: inherit; font-weight: 700; cursor: pointer; }
-        .list { grid-column: 1 / -1; overflow: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        th, td { text-align: left; padding: .7rem; border-bottom: 1px solid #e5ebf2; }
-        th { color: #617189; font-weight: 650; }
-        .muted { color: #718198; font-size: .85rem; }
-        .errors { color: #a32929; font-size: .86rem; }
-        @media(max-width: 600px) { .list { grid-column: auto; } }
-    </style>
-</head>
-<body>
-<header>
-    <strong>Administración de identidad</strong>
-    <nav><a href="{{ route('portal') }}">Volver al portal</a> · <a href="{{ route('oidc.logout') }}">Cerrar sesión</a></nav>
-</header>
-<main>
-    <h1>Administración</h1>
-    <p class="lead">Gestiona usuarios, organizaciones y accesos del portal. Toda cuenta nueva debe registrar MFA antes de iniciar una sesión OIDC.</p>
-    @if (session('status')) <div class="notice">{{ session('status') }}</div> @endif
-    @if ($errors->any()) <div class="errors"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
+@extends('layouts.admin')
 
-    <div class="grid">
-        <section>
-            <h2>Crear usuario</h2>
-            <form method="post" action="{{ route('admin.users.store') }}">
-                @csrf
-                <label for="given_name">Nombre</label><input id="given_name" name="given_name" value="{{ old('given_name') }}" required maxlength="100">
-                <label for="family_name">Apellido</label><input id="family_name" name="family_name" value="{{ old('family_name') }}" required maxlength="100">
-                <label for="email">Correo</label><input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="255">
-                <label for="role">Rol</label><select id="role" name="role"><option value="member">Usuario</option><option value="admin">Administrador</option></select>
-                <label for="user_org">Organización (opcional)</label><select id="user_org" name="organization_id"><option value="">Sin organización</option>@foreach ($organizations as $organization)<option value="{{ $organization->id }}">{{ $organization->name }}</option>@endforeach</select>
-                <label for="password">Contraseña inicial (mínimo 12 caracteres)</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="12">
-                <label for="password_confirmation">Confirmar contraseña</label><input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required minlength="12">
-                <button type="submit">Crear usuario</button>
-            </form>
-        </section>
+@section('title', 'Resumen')
+@section('content')
+@php($users->loadMissing('applications'))
+<div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <div><p class="mb-2 text-sm font-semibold text-blue-700 dark:text-blue-300">CENTRO DE IDENTIDAD</p><h1 class="text-3xl font-semibold tracking-tight text-slate-950 dark:text-white">Resumen general</h1><p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">Administra de forma segura las organizaciones, los usuarios y las aplicaciones conectadas.</p></div>
+    <a href="#create-organization" class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800"><flux:icon name="plus" class="size-4" /> Nueva organización</a>
+</div>
 
-        <section>
-            <h2>Crear organización</h2>
-            <form method="post" action="{{ route('admin.organizations.store') }}">
-                @csrf
-                <label for="org_name">Nombre</label><input id="org_name" name="name" required maxlength="150">
-                <label for="org_slug">Identificador</label><input id="org_slug" name="slug" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="mi-organizacion">
-                <button type="submit">Crear organización</button>
-            </form>
-            <p class="muted">El identificador es único y no debe incluir datos personales.</p>
-        </section>
+@if (session('status')) <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"><flux:icon name="check-circle" class="mt-0.5 size-5 shrink-0" />{{ session('status') }}</div> @endif
+@if ($errors->any()) <div role="alert" class="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"><p class="font-semibold">Revisa los datos ingresados</p><ul class="mt-2 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
 
-        <section>
-            <h2>Registrar aplicación</h2>
-            <form method="post" action="{{ route('admin.applications.store') }}">
-                @csrf
-                <label for="app_name">Nombre</label><input id="app_name" name="name" required maxlength="150">
-                <label for="app_slug">Identificador</label><input id="app_slug" name="slug" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="dealer-portal">
-                <label for="app_url">URL de acceso</label><input id="app_url" name="url" type="url" required maxlength="2048" placeholder="https://portal.example.com">
-                <label for="app_description">Descripción</label><textarea id="app_description" name="description" maxlength="500" rows="2"></textarea>
-                <button type="submit">Registrar aplicación</button>
-            </form>
-        </section>
+<section id="branding" class="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-5 flex items-start gap-3"><span class="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><flux:icon name="paint-brush" class="size-5" /></span><div><h2 class="font-semibold">Identidad visual de la plataforma</h2><p class="mt-1 text-sm text-slate-500">Configura el nombre y el logo que verán las personas al iniciar sesión.</p></div></div>
+    <form method="post" action="{{ route('admin.platform-settings.update') }}" enctype="multipart/form-data" class="grid gap-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">@csrf
+        <div class="grid gap-4 sm:grid-cols-2">
+            <label class="text-sm font-medium">Nombre de la plataforma <input name="name" value="{{ old('name', $platformSetting->name) }}" required maxlength="100" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium">Logo <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-medium dark:border-slate-700 dark:bg-slate-950 dark:file:bg-slate-800"><span class="mt-1 block text-xs font-normal text-slate-500">PNG, JPG o WebP; máximo 2 MB.</span></label>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950">@if ($platformSetting->logoUrl())<img src="{{ $platformSetting->logoUrl() }}" alt="Logo actual" class="size-full object-contain p-1">@else<flux:icon name="shield-check" class="size-7 text-blue-700" />@endif</div>
+            <flux:button type="submit" variant="primary">Guardar identidad</flux:button>
+        </div>
+    </form>
+</section>
 
-        <section>
-            <h2>Asignar aplicación</h2>
-            <form method="post" action="{{ route('admin.assignments.store') }}">
-                @csrf
-                <label for="assignment_user">Usuario</label><select id="assignment_user" name="user_id" required>@foreach ($users as $user)<option value="{{ $user->id }}">{{ $user->name }} · {{ $user->email }}</option>@endforeach</select>
-                <label for="assignment_app">Aplicación</label><select id="assignment_app" name="application_id" required>@foreach ($applications as $application)<option value="{{ $application->id }}">{{ $application->name }}</option>@endforeach</select>
-                <label for="assignment_org">Organización (opcional)</label><select id="assignment_org" name="organization_id"><option value="">Acceso general</option>@foreach ($organizations as $organization)<option value="{{ $organization->id }}">{{ $organization->name }}</option>@endforeach</select>
-                <button type="submit">Asignar acceso</button>
-            </form>
-        </section>
+<section class="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores">
+    @foreach ([['Organizaciones', $organizations->count(), 'building-office-2', 'Espacios de trabajo'], ['Usuarios', $users->count(), 'users', 'Cuentas registradas'], ['Aplicaciones', $applications->count(), 'squares-plus', 'Integraciones activas'], ['Eventos recientes', $securityEvents->count(), 'bolt', 'Registros de auditoría']] as [$label, $value, $icon, $detail])
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-start justify-between"><span class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $label }}</span><span class="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><flux:icon :name="$icon" class="size-5" /></span></div><p class="mt-4 text-3xl font-semibold tracking-tight">{{ number_format($value) }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $detail }}</p></article>
+    @endforeach
+</section>
 
-        <section class="list">
-            <h2>Usuarios</h2>
-            <table><thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th></tr></thead><tbody>
-            @forelse ($users as $user)<tr><td>{{ $user->name }}</td><td>{{ $user->email }}</td><td>{{ $user->role }}</td><td>{{ $user->is_active ? 'Activo' : 'Suspendido' }}</td></tr>@empty<tr><td colspan="4">No hay cuentas creadas.</td></tr>@endforelse
-            </tbody></table>
-        </section>
-        <section class="list">
-            <h2>Aplicaciones</h2>
-            <table><thead><tr><th>Aplicación</th><th>Acceso</th><th>URL</th></tr></thead><tbody>
-            @forelse ($applications as $application)<tr><td>{{ $application->name }}</td><td>{{ $application->slug }}</td><td><a href="{{ $application->url }}" rel="noopener noreferrer">{{ $application->url }}</a></td></tr>@empty<tr><td colspan="3">No hay aplicaciones registradas.</td></tr>@endforelse
-            </tbody></table>
-        </section>
-        <section class="list">
-            <h2>Auditoría reciente</h2>
-            <table><thead><tr><th>Fecha</th><th>Actor</th><th>Evento</th><th>Resultado</th><th>IP</th></tr></thead><tbody>
-            @forelse ($securityEvents as $event)<tr><td>{{ $event->created_at }}</td><td>{{ $event->actor_email ?? 'Sistema / anónimo' }}</td><td>{{ $event->event }}</td><td>{{ $event->outcome }}</td><td>{{ $event->ip_address ?? '—' }}</td></tr>@empty<tr><td colspan="5">No hay eventos registrados.</td></tr>@endforelse
-            </tbody></table>
-            <p class="muted">Se muestran los últimos 100 eventos. Los tokens, contraseñas y códigos de MFA no se exponen en esta vista.</p>
-        </section>
+<div class="mb-8 grid gap-6 xl:grid-cols-2">
+    <section id="create-organization" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="mb-6 flex items-start gap-3"><span class="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><flux:icon name="building-office-2" class="size-5" /></span><div><h2 class="font-semibold">Crear organización</h2><p class="mt-1 text-sm text-slate-500">Agrupa usuarios y aplicaciones por empresa.</p></div></div>
+        <form method="post" action="{{ route('admin.organizations.store') }}" class="grid gap-4 sm:grid-cols-2">@csrf
+            <label class="text-sm font-medium sm:col-span-2">Nombre <input name="name" value="{{ old('name') }}" required maxlength="150" placeholder="Ej. Automotriz Central" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium sm:col-span-2">Identificador <input name="slug" value="{{ old('slug') }}" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="mi-organizacion" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"><span class="mt-1 block text-xs font-normal text-slate-500">Único, legible y sin datos personales.</span></label>
+            <div class="sm:col-span-2"><flux:button type="submit" variant="primary">Crear organización</flux:button></div>
+        </form>
+    </section>
+    <section id="create-application" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div class="mb-6 flex items-start gap-3"><span class="grid size-10 place-items-center rounded-xl bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300"><flux:icon name="squares-plus" class="size-5" /></span><div><h2 class="font-semibold">Registrar aplicación</h2><p class="mt-1 text-sm text-slate-500">Conecta una aplicación al proveedor de identidad.</p></div></div>
+        <form method="post" action="{{ route('admin.applications.store') }}" class="grid gap-4 sm:grid-cols-2">@csrf
+            <label class="text-sm font-medium">Nombre <input name="name" value="{{ old('name') }}" required maxlength="150" placeholder="Portal de concesionarios" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium">Identificador <input name="slug" value="{{ old('slug') }}" required pattern="[A-Za-z0-9_-]+" maxlength="100" placeholder="dealer-portal" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium sm:col-span-2">URL de acceso <input name="url" value="{{ old('url') }}" type="url" required maxlength="2048" placeholder="https://portal.example.com" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium sm:col-span-2">Descripción <textarea name="description" maxlength="500" rows="2" placeholder="Describe brevemente el propósito de esta aplicación" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 dark:border-slate-700 dark:bg-slate-950">{{ old('description') }}</textarea></label>
+            <div class="sm:col-span-2"><flux:button type="submit" variant="primary">Registrar aplicación</flux:button></div>
+        </form>
+    </section>
+</div>
+
+<section class="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <div class="mb-5 flex items-start gap-3"><span class="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><flux:icon name="user-plus" class="size-5" /></span><div><h2 class="font-semibold">Crear usuario y asignar acceso</h2><p class="mt-1 text-sm text-slate-500">Las cuentas nuevas deberán registrar MFA en su primer acceso.</p></div></div>
+    <div class="grid gap-8 xl:grid-cols-2">
+        <form method="post" action="{{ route('admin.users.store') }}" class="grid gap-4 sm:grid-cols-2">@csrf
+            <label class="text-sm font-medium">Nombre <input name="given_name" value="{{ old('given_name') }}" required maxlength="100" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"></label><label class="text-sm font-medium">Apellido <input name="family_name" value="{{ old('family_name') }}" required maxlength="100" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium sm:col-span-2">Correo <input name="email" type="email" value="{{ old('email') }}" required maxlength="255" autocomplete="email" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"></label>
+            <label class="text-sm font-medium">Rol <select name="role" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"><option value="member">Usuario</option><option value="admin">Administrador</option></select></label><label class="text-sm font-medium">Organización <select name="organization_id" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"><option value="">Sin organización</option>@foreach ($organizations as $organization)<option value="{{ $organization->id }}">{{ $organization->name }}</option>@endforeach</select></label>
+            <label class="text-sm font-medium">Contraseña inicial <input name="password" type="password" autocomplete="new-password" required minlength="12" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"></label><label class="text-sm font-medium">Confirmar contraseña <input name="password_confirmation" type="password" autocomplete="new-password" required minlength="12" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"></label>
+            <div class="sm:col-span-2"><flux:button type="submit" variant="primary">Crear usuario</flux:button></div>
+        </form>
+        <form method="post" action="{{ route('admin.assignments.store') }}" class="h-fit rounded-xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950">@csrf<h3 class="font-medium">Asignar aplicación</h3><p class="mb-4 mt-1 text-sm text-slate-500">Otorga acceso a una cuenta existente.</p>
+            <label class="mb-3 block text-sm font-medium">Usuario <select name="user_id" required class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">@foreach ($users as $user)<option value="{{ $user->id }}">{{ $user->name }} · {{ $user->email }}</option>@endforeach</select></label>
+            <label class="mb-3 block text-sm font-medium">Aplicación <select name="application_id" required class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">@foreach ($applications as $application)<option value="{{ $application->id }}">{{ $application->name }}</option>@endforeach</select></label>
+            <label class="mb-4 block text-sm font-medium">Organización <select name="organization_id" class="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Acceso general</option>@foreach ($organizations as $organization)<option value="{{ $organization->id }}">{{ $organization->name }}</option>@endforeach</select></label><flux:button type="submit" variant="primary">Asignar acceso</flux:button>
+        </form>
     </div>
-</main>
-</body>
-</html>
+</section>
+
+<div class="space-y-6">
+    @foreach ([['users', 'Usuarios', $users, ['Usuario', 'Correo', 'Rol', 'Estado', 'Aplicaciones'], 'users'], ['organizations', 'Organizaciones', $organizations, ['Organización', 'Identificador', 'Estado'], 'organizations'], ['applications', 'Aplicaciones', $applications, ['Aplicación', 'Identificador', 'URL de acceso'], 'applications']] as [$id, $title, $rows, $headers, $kind])
+        <section id="{{ $id }}" x-data="dataTable()" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div class="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center dark:border-slate-800"><div><h2 class="font-semibold">{{ $title }}</h2><p class="mt-1 text-xs text-slate-500">{{ $rows->count() }} registros</p></div><div class="flex items-center gap-3"><select x-model.number="perPage" @change="page=1" aria-label="Filas por página" class="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"><option value="5">5 por página</option><option value="10">10 por página</option><option value="25">25 por página</option></select><div class="relative"><flux:icon name="magnifying-glass" class="pointer-events-none absolute left-3 top-2.5 size-4 text-slate-400" /><input x-model="search" @input="page=1" type="search" placeholder="Buscar" class="w-44 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950"></div></div></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/70"><tr>@foreach ($headers as $header)<th class="whitespace-nowrap px-5 py-3 font-semibold">{{ $header }}</th>@endforeach</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                @forelse ($rows as $row)<tr x-show="visible($el)" class="text-slate-700 hover:bg-slate-50/70 dark:text-slate-300 dark:hover:bg-slate-800/50">
+                    @if ($kind === 'users')<td class="whitespace-nowrap px-5 py-3.5 font-medium text-slate-900 dark:text-slate-100">{{ $row->name }}</td><td class="px-5 py-3.5">{{ $row->email }}</td><td class="px-5 py-3.5"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium dark:bg-slate-800">{{ $row->role === 'admin' ? 'Administrador' : 'Usuario' }}</span></td><td class="px-5 py-3.5"><span class="inline-flex items-center gap-2"><span class="size-1.5 rounded-full {{ $row->is_active ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>{{ $row->is_active ? 'Activo' : 'Suspendido' }}</span></td><td class="px-5 py-3.5"><div class="flex max-w-md flex-wrap gap-1.5">@forelse ($row->applications as $userApplication)<span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">{{ $userApplication->name }}</span>@empty<span class="text-xs text-slate-400">Sin aplicaciones</span>@endforelse</div></td>
+                    @elseif ($kind === 'organizations')<td class="px-5 py-3.5 font-medium text-slate-900 dark:text-slate-100">{{ $row->name }}</td><td class="px-5 py-3.5"><code class="rounded bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{{ $row->slug }}</code></td><td class="px-5 py-3.5"><span class="text-emerald-700 dark:text-emerald-300">{{ $row->is_active ? 'Activa' : 'Inactiva' }}</span></td>
+                    @else<td class="px-5 py-3.5 font-medium text-slate-900 dark:text-slate-100">{{ $row->name }}</td><td class="px-5 py-3.5"><code class="rounded bg-slate-100 px-2 py-1 text-xs dark:bg-slate-800">{{ $row->slug }}</code></td><td class="px-5 py-3.5"><a href="{{ $row->url }}" target="_blank" rel="noopener noreferrer" class="inline-flex max-w-xs items-center gap-1 truncate text-blue-700 hover:underline dark:text-blue-300">{{ $row->url }} <flux:icon name="arrow-top-right-on-square" class="size-3 shrink-0" /></a></td>@endif
+                </tr>@empty<tr><td colspan="{{ count($headers) }}" class="px-5 py-8 text-center text-sm text-slate-500">Todavía no hay registros.</td></tr>@endforelse
+            </tbody></table></div><div class="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-slate-800"><span x-text="summary($el)"></span><div class="flex gap-2"><button @click="page=Math.max(1,page-1)" class="rounded border border-slate-200 px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700" :disabled="page===1">Anterior</button><button @click="page++" class="rounded border border-slate-200 px-2.5 py-1.5 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700" :disabled="page>=pages($el)">Siguiente</button></div></div>
+        </section>
+    @endforeach
+
+    <section id="audit" x-data="dataTable()" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center dark:border-slate-800"><div><h2 class="font-semibold">Actividad de autenticación</h2><p class="mt-1 text-xs text-slate-500">Últimos {{ $securityEvents->count() }} eventos. No se muestran credenciales ni tokens.</p></div><div class="flex gap-3"><select x-model="filter" @change="page=1" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"><option value="all">Todos los resultados</option><option value="success">Correctos</option><option value="failure">Fallidos</option></select><div class="relative"><flux:icon name="magnifying-glass" class="pointer-events-none absolute left-3 top-2.5 size-4 text-slate-400" /><input x-model="search" @input="page=1" type="search" placeholder="Buscar evento" class="w-44 rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950"></div></div></div>
+        <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/70"><tr><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Actor</th><th class="px-5 py-3">Evento</th><th class="px-5 py-3">Resultado</th><th class="px-5 py-3">Dirección IP</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">@forelse ($securityEvents as $event)<tr x-show="visible($el, true)" data-outcome="{{ $event->outcome }}" class="text-slate-700 dark:text-slate-300"><td class="whitespace-nowrap px-5 py-3.5">{{ $event->created_at }}</td><td class="px-5 py-3.5">{{ $event->actor_email ?? 'Sistema / anónimo' }}</td><td class="px-5 py-3.5 font-medium">{{ $event->event }}</td><td class="px-5 py-3.5"><span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $event->outcome === 'success' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300' }}">{{ $event->outcome === 'success' ? 'Correcto' : 'Fallido' }}</span></td><td class="px-5 py-3.5 font-mono text-xs">{{ $event->ip_address ?? '—' }}</td></tr>@empty<tr><td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">No hay eventos registrados.</td></tr>@endforelse</tbody></table></div><div class="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-slate-800"><span x-text="summary($el)"></span><div class="flex gap-2"><button @click="page=Math.max(1,page-1)" class="rounded border px-2.5 py-1.5 disabled:opacity-40" :disabled="page===1">Anterior</button><button @click="page++" class="rounded border px-2.5 py-1.5 disabled:opacity-40" :disabled="page>=pages($el)">Siguiente</button></div></div>
+    </section>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+document.addEventListener('alpine:init', () => Alpine.data('dataTable', () => ({
+    search: '', filter: 'all', page: 1, perPage: 5,
+    filtered(container, audit = container?.id === 'audit') {
+        const body = container.closest('section')?.querySelector('tbody') || container.parentElement.querySelector('tbody');
+        return [...(body?.querySelectorAll('tr') || [])].filter(row => {
+            const matchesSearch = row.innerText.toLowerCase().includes(this.search.toLowerCase());
+            const matchesFilter = !audit || this.filter === 'all' || row.dataset.outcome === this.filter;
+            return matchesSearch && matchesFilter;
+        });
+    },
+    visible(row, audit = false) {
+        const rows = this.filtered(row.closest('section'), audit);
+        return rows.indexOf(row) >= (this.page - 1) * this.perPage && rows.indexOf(row) < this.page * this.perPage;
+    },
+    pages(container) { return Math.max(1, Math.ceil(this.filtered(container).length / this.perPage)); },
+    summary(container) { const total = this.filtered(container).length; const start = total ? (this.page - 1) * this.perPage + 1 : 0; return `${start}–${Math.min(this.page * this.perPage, total)} de ${total} registros`; }
+})));
+</script>
+@endpush
