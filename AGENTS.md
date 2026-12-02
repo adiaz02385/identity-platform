@@ -1,0 +1,41 @@
+# Guía de arquitectura y seguridad
+
+## Límites del sistema
+
+- Este producto es un proveedor de identidad y portal propio en Laravel 13; no incorporar Keycloak.
+- Delegar los endpoints y la emisión/verificación de tokens a `bambamboole/laravel-oidc`. No implementar OAuth 2.1 u OpenID Connect a mano.
+- Conservar las versiones compatibles fijadas por `composer.lock`. La versión verificada al iniciar el proyecto es `bambamboole/laravel-oidc` 0.32.0, Laravel 13 y PHP 8.4.
+- Mantener los módulos de identidad, organizaciones, seguridad/auditoría y portal separados. Las decisiones de protocolo pertenecen al paquete; las reglas de negocio, a `app/Modules` y servicios de aplicación.
+
+## Autenticación
+
+- Exigir MFA en todo login interactivo con `OIDC_AUTH_MFA=always`. No emitir sesión/token de autorización hasta que el motor del paquete complete TOTP o un factor admitido.
+- No fabricar ni fijar `amr`. El paquete debe registrar y emitir los métodos que completó la sesión. Si cambia la política de factores, revisar `amr`, `acr` y el flujo de autorización.
+- Mantener TOTP y códigos de recuperación del paquete. No guardar secretos TOTP, contraseñas ni códigos de respaldo en logs propios.
+- Preservar UUID en el modelo y migración de `users`; las migraciones OIDC esperan referencias UUID.
+- Mantener registro abierto y registro dinámico de clientes desactivados. Crear cuentas y clientes mediante procesos administrativos explícitos.
+- Usar las rutas de logout/revocación del paquete para cerrar sesiones OIDC; no reemplazarlas con un simple borrado de la sesión web.
+
+## Organizaciones y portal
+
+- Diseñar las relaciones para varios concesionarios: usuarios pueden pertenecer a varias organizaciones y los permisos de aplicación pueden estar limitados a una organización.
+- Toda consulta administrativa debe quedar delimitada por el rol y, cuando corresponda, la organización del actor. No confiar en identificadores recibidos del navegador sin validar pertenencia.
+- El portal solo muestra aplicaciones activas asignadas al usuario. Las URLs de aplicaciones publicadas deben usar HTTPS.
+
+## Auditoría, sesiones y recuperación
+
+- Persistir en PostgreSQL los eventos OIDC y las acciones administrativas, con actor, evento, resultado, fecha, dirección IP y contexto mínimo.
+- No registrar contraseñas, secretos, tokens completos, códigos TOTP ni códigos de recuperación.
+- Usar el motor del paquete para recuperación de contraseña, MFA y sesiones. Configurar un transporte SMTP real antes de producción; el transporte `log` solo sirve para desarrollo.
+- Mantener sesiones Laravel en Redis y sesiones OIDC en las tablas del paquete; aplicar expiración, revocación y rotación de claves antes de publicar.
+
+## Federación externa
+
+- Inchcape debe aprobar el proveedor y confirmar endpoints, algoritmo, claims, `sub`, `acr`, `amr`, MFA, logout, scopes y tiempos de sesión antes de producción.
+- No dar por aceptada la integración porque el paquete implemente OIDC. SAML queda fuera de alcance hasta que se solicite y valide explícitamente.
+
+## Cambios de datos e infraestructura
+
+- Antes de alterar migraciones OIDC o columnas UUID, comprobar referencias y compatibilidad PostgreSQL.
+- No almacenar secretos en el repositorio. `.env` es local; cambiar `APP_KEY`, credenciales y dominio por entorno.
+- Mantener PostgreSQL y Redis fuera de puertos públicos. Publicar solo el proxy HTTPS y conservar sus volúmenes cifrados/resguardados.
