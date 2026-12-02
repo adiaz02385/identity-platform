@@ -21,6 +21,10 @@
 - Diseñar las relaciones para varios concesionarios: usuarios pueden pertenecer a varias organizaciones y los permisos de aplicación pueden estar limitados a una organización.
 - Toda consulta administrativa debe quedar delimitada por el rol y, cuando corresponda, la organización del actor. No confiar en identificadores recibidos del navegador sin validar pertenencia.
 - El portal solo muestra aplicaciones activas asignadas al usuario. Las URLs de aplicaciones publicadas deben usar HTTPS.
+- Reservar `users.role = superadmin` para la administración de toda la plataforma; `member` es una cuenta regular. El rol `admin` en `organization_user` solo administra esa organización y no concede acceso a `/admin`.
+- Habilitar aplicaciones por organización en `organization_application`. Un registro de `application_assignments` con `organization_id` limita el acceso a esa organización; `organization_id = NULL` representa una asignación global explícita.
+- Los administradores organizacionales solo pueden gestionar miembros, roles y accesos de su propia organización. Mantener al menos un administrador activo en cada organización.
+- Al migrar asignaciones existentes, conservar su organización y crear la habilitación correspondiente; mapear el antiguo rol global `admin` a `superadmin`. La reversión debe detenerse si las asignaciones múltiples no caben en el esquema anterior.
 
 ## Auditoría, sesiones y recuperación
 

@@ -10,7 +10,7 @@ class DemoPortalSeeder extends Seeder
 {
     public function run(): void
     {
-        Organization::query()->firstOrCreate(
+        $organization = Organization::query()->firstOrCreate(
             ['slug' => 'organizacion-demo'],
             ['name' => 'Organización de ejemplo', 'is_active' => true],
         );
@@ -31,10 +31,13 @@ class DemoPortalSeeder extends Seeder
         ];
 
         foreach ($applications as $application) {
-            Application::query()->firstOrCreate(
+            $record = Application::query()->firstOrCreate(
                 ['slug' => $application['slug']],
                 $application + ['is_active' => true],
             );
+            $organization->applications()->syncWithoutDetaching([
+                $record->id => ['is_active' => true],
+            ]);
         }
     }
 }

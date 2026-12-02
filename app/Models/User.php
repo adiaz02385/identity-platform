@@ -34,7 +34,7 @@ class User extends Authenticatable
 
     public function organizations(): BelongsToMany
     {
-        return $this->belongsToMany(Organization::class)->withTimestamps();
+        return $this->belongsToMany(Organization::class)->withPivot('role')->withTimestamps();
     }
 
     public function applications(): BelongsToMany
@@ -42,5 +42,25 @@ class User extends Authenticatable
         return $this->belongsToMany(Application::class, 'application_assignments')
             ->withPivot('organization_id')
             ->withTimestamps();
+    }
+
+    public function isSuperAdministrator(): bool
+    {
+        return $this->role === 'superadmin';
+    }
+
+    public function isOrganizationAdministrator(Organization|string $organization): bool
+    {
+        if ($this->isSuperAdministrator()) {
+            return true;
+        }
+
+        $organizationId = $organization instanceof Organization ? $organization->getKey() : $organization;
+
+        return $this->organizations()
+            ->whereKey($organizationId)
+            ->wherePivot('role', 'admin')
+            ->where('organizations.is_active', true)
+            ->exists();
     }
 }

@@ -46,7 +46,7 @@ class CreateIdentityUser extends Command
             'email' => $email,
             'email_verified_at' => now(),
             'password' => Hash::make($initialPassword),
-            'role' => $this->option('admin') ? 'admin' : 'member',
+            'role' => $this->option('admin') ? 'superadmin' : 'member',
             'is_active' => true,
         ]);
 

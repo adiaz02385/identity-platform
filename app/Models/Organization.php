@@ -19,6 +19,11 @@ class Organization extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withTimestamps();
+        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
+    }
+
+    public function applications(): BelongsToMany
+    {
+        return $this->belongsToMany(Application::class, 'organization_application')->withPivot('is_active')->withTimestamps();
     }
 }

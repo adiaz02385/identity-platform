@@ -14,6 +14,9 @@ class DatabaseAuditSink implements AuditSink
         DB::table('security_events')->insert([
             'id' => (string) Str::uuid(),
             'user_id' => $record->userId,
+            'organization_id' => isset($record->context['organization_id']) && Str::isUuid((string) $record->context['organization_id'])
+                ? (string) $record->context['organization_id']
+                : null,
             'event' => (string) $record->type->value,
             'outcome' => $record->failure ? 'failure' : 'success',
             'ip_address' => $record->ip,

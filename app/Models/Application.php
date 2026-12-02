@@ -23,4 +23,9 @@ class Application extends Model
             ->withPivot('organization_id')
             ->withTimestamps();
     }
+
+    public function organizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_application')->withPivot('is_active')->withTimestamps();
+    }
 }
