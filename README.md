@@ -11,6 +11,7 @@ Proveedor de identidad OIDC y portal de aplicaciones en Laravel 13. Está prepar
 - Portal con accesos por usuario y panel de administración para usuarios, organizaciones, aplicaciones y asignaciones.
 - Registro en PostgreSQL de eventos de autenticación, tokens y administración.
 - Docker Compose con persistencia para PostgreSQL, Redis y certificados TLS de Caddy.
+- Worker de colas Redis y scheduler para depurar registros OIDC expirados.
 
 ## Requisitos del servidor
 
@@ -40,9 +41,9 @@ Proveedor de identidad OIDC y portal de aplicaciones en Laravel 13. Está prepar
    docker compose exec app php artisan identity:user admin@tuempresa.cl --admin
    ```
 
-5. Entra al dominio, inicia sesión y completa el enrolamiento TOTP. Los accesos a las aplicaciones se agregan desde **Administración**.
+5. Entra al dominio, inicia sesión, confirma el correo desde el paso de verificación y completa el enrolamiento TOTP. Los accesos a las aplicaciones se agregan desde **Administración**.
 
-El archivo `.env` se carga al contenedor Laravel; no lo subas al control de versiones. En Oracle Linux, configura SELinux y el firewall según la instalación de Docker y limita el acceso SSH al host. Conserva las copias de seguridad de PostgreSQL y protege el volumen persistente de Caddy.
+El worker y el scheduler arrancan como servicios de Compose. El scheduler ejecuta `oidc:prune` cada hora para depurar registros vencidos. Configura SMTP real antes de producción para que las notificaciones de verificación y recuperación lleguen a los usuarios; el mailer `log` del ejemplo es solo para desarrollo. El archivo `.env` se carga al contenedor Laravel; no lo subas al control de versiones. En Oracle Linux, configura SELinux y el firewall según la instalación de Docker y limita el acceso SSH al host. Conserva las copias de seguridad de PostgreSQL y protege el volumen persistente de Caddy.
 
 ## Alta de aplicaciones y accesos
 

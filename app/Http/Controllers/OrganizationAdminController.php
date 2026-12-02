@@ -65,35 +65,37 @@ class OrganizationAdminController
     public function updateMemberRole(Request $request, Organization $organization, User $user): RedirectResponse
     {
         $data = $request->validate(['role' => ['required', Rule::in(['member', 'admin'])]]);
-        abort_unless($organization->users()->whereKey($user->id)->exists(), 404);
-        $currentRole = $organization->users()->whereKey($user->id)->firstOrFail()->pivot->role;
+        return DB::transaction(function () use ($request, $organization, $user, $data): RedirectResponse {
+            $organization = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $member = $organization->users()->whereKey($user->id)->firstOrFail();
 
-        if ($currentRole === 'admin' && $data['role'] !== 'admin') {
-            $otherAdmins = $organization->users()->wherePivot('role', 'admin')->where('users.id', '!=', $user->id)->exists();
-            abort_unless($otherAdmins, 422, 'Debe permanecer al menos un administrador en la organización.');
-        }
+            if ($member->pivot->role === 'admin' && $member->is_active && $data['role'] !== 'admin') {
+                abort_unless($this->hasOtherActiveAdministrator($organization, $user), 422, 'Debe permanecer al menos un administrador activo en la organización.');
+            }
 
-        $organization->users()->updateExistingPivot($user->id, ['role' => $data['role']]);
-        $this->audit($request, $organization, 'admin.organization.member_role_changed', ['target_user_id' => $user->id, 'role' => $data['role']]);
+            $organization->users()->updateExistingPivot($user->id, ['role' => $data['role']]);
+            $this->audit($request, $organization, 'admin.organization.member_role_changed', ['target_user_id' => $user->id, 'role' => $data['role']]);
 
-        return back()->with('status', 'Rol del usuario actualizado.');
+            return back()->with('status', 'Rol del usuario actualizado.');
+        });
     }
 
     public function removeMember(Request $request, Organization $organization, User $user): RedirectResponse
     {
-        abort_unless($organization->users()->whereKey($user->id)->exists(), 404);
-        $currentRole = $organization->users()->whereKey($user->id)->firstOrFail()->pivot->role;
+        return DB::transaction(function () use ($request, $organization, $user): RedirectResponse {
+            $organization = Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $member = $organization->users()->whereKey($user->id)->firstOrFail();
 
-        if ($currentRole === 'admin') {
-            $otherAdmins = $organization->users()->wherePivot('role', 'admin')->where('users.id', '!=', $user->id)->exists();
-            abort_unless($otherAdmins, 422, 'No se puede quitar al último administrador de la organización.');
-        }
+            if ($member->pivot->role === 'admin' && $member->is_active) {
+                abort_unless($this->hasOtherActiveAdministrator($organization, $user), 422, 'No se puede quitar al último administrador activo de la organización.');
+            }
 
-        $organization->users()->detach($user->id);
-        ApplicationAssignment::query()->where('user_id', $user->id)->where('organization_id', $organization->id)->delete();
-        $this->audit($request, $organization, 'admin.organization.member_removed', ['target_user_id' => $user->id]);
+            $organization->users()->detach($user->id);
+            ApplicationAssignment::query()->where('user_id', $user->id)->where('organization_id', $organization->id)->delete();
+            $this->audit($request, $organization, 'admin.organization.member_removed', ['target_user_id' => $user->id]);
 
-        return back()->with('status', 'Usuario y sus accesos de esta organización fueron retirados.');
+            return back()->with('status', 'Usuario y sus accesos de esta organización fueron retirados.');
+        });
     }
 
     public function assignApplication(Request $request, Organization $organization): RedirectResponse
@@ -138,5 +140,14 @@ class OrganizationAdminController
             'context' => json_encode($context, JSON_THROW_ON_ERROR),
             'created_at' => now(),
         ]);
+    }
+
+    private function hasOtherActiveAdministrator(Organization $organization, User $except): bool
+    {
+        return $organization->users()
+            ->wherePivot('role', 'admin')
+            ->where('users.is_active', true)
+            ->where('users.id', '!=', $except->id)
+            ->exists();
     }
 }

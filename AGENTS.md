@@ -14,7 +14,10 @@
 - Mantener TOTP y códigos de recuperación del paquete. No guardar secretos TOTP, contraseñas ni códigos de respaldo en logs propios.
 - Preservar UUID en el modelo y migración de `users`; las migraciones OIDC esperan referencias UUID.
 - Mantener registro abierto y registro dinámico de clientes desactivados. Crear cuentas y clientes mediante procesos administrativos explícitos.
+- Los usuarios deben implementar `MustVerifyEmail` cuando `OIDC_AUTH_EMAIL_VERIFICATION_REQUIRED=true`; no asignar `email_verified_at` desde flujos de alta sin comprobar el correo. Si cambia el correo, volver a exigir verificación.
 - Usar las rutas de logout/revocación del paquete para cerrar sesiones OIDC; no reemplazarlas con un simple borrado de la sesión web.
+- Exigir para contraseñas nuevas al menos 12 caracteres, mayúsculas y minúsculas, números y símbolos, tanto en operaciones administrativas como en flujos OIDC. Los generadores del navegador deben usar `crypto.getRandomValues`; nunca registrar ni persistir la contraseña en texto claro.
+- La sección de perfil debe delegar el cambio de contraseña y la gestión de factores MFA en las rutas y políticas de `bambamboole/laravel-oidc`; no duplicar esos flujos en controladores propios.
 
 ## Organizaciones y portal
 
@@ -32,6 +35,7 @@
 - No registrar contraseñas, secretos, tokens completos, códigos TOTP ni códigos de recuperación.
 - Usar el motor del paquete para recuperación de contraseña, MFA y sesiones. Configurar un transporte SMTP real antes de producción; el transporte `log` solo sirve para desarrollo.
 - Mantener sesiones Laravel en Redis y sesiones OIDC en las tablas del paquete; aplicar expiración, revocación y rotación de claves antes de publicar.
+- Mantener un worker para `QUEUE_CONNECTION=redis` y programar `oidc:prune` de forma periódica para limpiar contextos, sesiones, códigos y tokens vencidos.
 
 ## Federación externa
 

@@ -7,11 +7,13 @@ use App\Models\ApplicationAssignment;
 use App\Models\Organization;
 use App\Models\PlatformSetting;
 use App\Models\User;
+use Bambamboole\LaravelOidc\Server\Shared\Realms\Settings\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AdminController
@@ -72,7 +74,7 @@ class AdminController
             'given_name' => ['required', 'string', 'max:100'],
             'family_name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
+            'password' => ['required', 'string', 'max:128', PasswordPolicy::fromConfig()->rule(), 'confirmed'],
             'role' => ['required', Rule::in(['admin', 'superadmin', 'member'])],
             'organization_id' => ['nullable', 'uuid', 'exists:organizations,id'],
         ]);
@@ -81,7 +83,6 @@ class AdminController
             'given_name' => $data['given_name'],
             'family_name' => $data['family_name'],
             'email' => strtolower($data['email']),
-            'email_verified_at' => now(),
             'password' => $data['password'],
             'role' => $data['role'] === 'admin' ? 'superadmin' : $data['role'],
             'is_active' => true,
@@ -93,7 +94,7 @@ class AdminController
 
         $this->audit($request, 'admin.user.created', ['target_user_id' => $user->id]);
 
-        return back()->with('status', 'Cuenta creada. El usuario deberá registrar MFA en el primer acceso.');
+        return back()->with('status', 'Cuenta creada. El usuario deberá confirmar el correo y registrar MFA en el primer acceso.');
     }
 
     public function updateUser(Request $request, User $user): RedirectResponse
@@ -104,7 +105,7 @@ class AdminController
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role' => ['required', Rule::in(['admin', 'superadmin', 'member'])],
             'is_active' => ['required', 'boolean'],
-            'password' => ['nullable', 'string', 'min:12', 'confirmed'],
+            'password' => ['nullable', 'string', 'max:128', PasswordPolicy::fromConfig()->rule(), 'confirmed'],
             'organization_ids' => ['sometimes', 'array'],
             'organization_ids.*' => ['uuid', 'distinct', 'exists:organizations,id'],
         ]);
@@ -122,25 +123,53 @@ class AdminController
             }
         }
 
-        $user->fill([
-            'given_name' => $data['given_name'],
-            'family_name' => $data['family_name'],
-            'email' => strtolower($data['email']),
-            'role' => $globalRole,
-            'is_active' => $request->boolean('is_active'),
-        ]);
-        if (! empty($data['password'])) {
-            $user->password = $data['password'];
-        }
-        $user->save();
-        $currentMemberships = $user->organizations()->get()->keyBy(fn (Organization $organization) => (string) $organization->id);
-        $memberships = collect($data['organization_ids'] ?? [])->mapWithKeys(function (string $organizationId) use ($currentMemberships): array {
-            $existingRole = $currentMemberships->get($organizationId)?->pivot->role;
+        DB::transaction(function () use ($request, $user, $data, $globalRole): void {
+            $currentMemberships = $user->organizations()->get()->keyBy(fn (Organization $organization) => (string) $organization->id);
+            $requestedOrganizationIds = $data['organization_ids'] ?? [];
+            $removedAdminMemberships = $user->is_active && ! $request->boolean('is_active')
+                ? $currentMemberships->filter(fn (Organization $organization) => $organization->pivot->role === 'admin')
+                : $currentMemberships->filter(fn (Organization $organization) => $organization->pivot->role === 'admin'
+                    && ! in_array((string) $organization->id, $requestedOrganizationIds, true));
 
-            return [$organizationId => ['role' => $existingRole ?? 'member']];
-        })->all();
-        $user->organizations()->sync($memberships);
-        $this->audit($request, 'admin.user.updated', ['target_user_id' => $user->id]);
+            $lockedOrganizations = Organization::query()->whereIn('id', $removedAdminMemberships->keys())
+                ->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($lockedOrganizations as $organization) {
+                $otherActiveAdmins = $organization->users()
+                    ->wherePivot('role', 'admin')
+                    ->where('users.is_active', true)
+                    ->where('users.id', '!=', $user->id)
+                    ->exists();
+
+                if (! $otherActiveAdmins) {
+                    throw ValidationException::withMessages(['organization_ids' => "Debe permanecer al menos un administrador activo en {$organization->name}."]);
+                }
+            }
+
+            $emailChanged = strtolower($data['email']) !== strtolower($user->email);
+            $user->fill([
+                'given_name' => $data['given_name'],
+                'family_name' => $data['family_name'],
+                'email' => strtolower($data['email']),
+                'role' => $globalRole,
+                'is_active' => $request->boolean('is_active'),
+            ]);
+            if ($emailChanged) {
+                $user->email_verified_at = null;
+            }
+            if (! empty($data['password'])) {
+                $user->password = $data['password'];
+            }
+            $user->save();
+
+            $memberships = collect($requestedOrganizationIds)->mapWithKeys(function (string $organizationId) use ($currentMemberships): array {
+                $existingRole = $currentMemberships->get($organizationId)?->pivot->role;
+
+                return [$organizationId => ['role' => $existingRole ?? 'member']];
+            })->all();
+            $user->organizations()->sync($memberships);
+            $this->audit($request, 'admin.user.updated', ['target_user_id' => $user->id]);
+        });
 
         return back()->with('status', 'Usuario actualizado.');
     }

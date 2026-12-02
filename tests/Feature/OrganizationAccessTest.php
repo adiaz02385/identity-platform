@@ -35,6 +35,74 @@ class OrganizationAccessTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_inactive_organization_administrator_does_not_count_as_the_last_active_administrator(): void
+    {
+        $this->withoutVite();
+        $activeAdministrator = User::factory()->create(['role' => 'member', 'is_active' => true]);
+        $inactiveAdministrator = User::factory()->create(['role' => 'member', 'is_active' => false]);
+        $organization = Organization::query()->create(['name' => 'Organización', 'slug' => 'organizacion']);
+        $organization->users()->attach($activeAdministrator->id, ['role' => 'admin']);
+        $organization->users()->attach($inactiveAdministrator->id, ['role' => 'admin']);
+
+        $this->actingAs($activeAdministrator, 'identity')
+            ->put(route('organization-admin.members.role', [$organization, $activeAdministrator]), ['role' => 'member'])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $activeAdministrator->id,
+            'role' => 'admin',
+        ]);
+    }
+
+    public function test_global_administrator_cannot_remove_an_organizations_last_active_administrator(): void
+    {
+        $this->withoutVite();
+        $superAdministrator = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
+        $organizationAdministrator = User::factory()->create(['role' => 'member', 'is_active' => true]);
+        $organization = Organization::query()->create(['name' => 'Organización', 'slug' => 'organizacion']);
+        $organization->users()->attach($organizationAdministrator->id, ['role' => 'admin']);
+
+        $this->actingAs($superAdministrator, 'identity')
+            ->put(route('admin.users.update', $organizationAdministrator), [
+                'given_name' => $organizationAdministrator->given_name,
+                'family_name' => $organizationAdministrator->family_name,
+                'email' => $organizationAdministrator->email,
+                'role' => 'member',
+                'is_active' => true,
+                'organization_ids' => [],
+            ])
+            ->assertSessionHasErrors('organization_ids');
+
+        $this->assertDatabaseHas('organization_user', [
+            'organization_id' => $organization->id,
+            'user_id' => $organizationAdministrator->id,
+            'role' => 'admin',
+        ]);
+    }
+
+    public function test_administratively_created_accounts_start_with_unverified_email(): void
+    {
+        $this->withoutVite();
+        $superAdministrator = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
+
+        $this->actingAs($superAdministrator, 'identity')
+            ->post(route('admin.users.store'), [
+                'given_name' => 'Nueva',
+                'family_name' => 'Cuenta',
+                'email' => 'nueva.cuenta@example.test',
+                'password' => 'S3gura!Password123',
+                'password_confirmation' => 'S3gura!Password123',
+                'role' => 'member',
+                'organization_id' => '',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $user = User::query()->where('email', 'nueva.cuenta@example.test')->firstOrFail();
+        $this->assertNull($user->email_verified_at);
+        $this->assertFalse($user->hasVerifiedEmail());
+    }
+
     public function test_application_grants_can_be_scoped_to_multiple_organizations_and_globally(): void
     {
         $user = User::factory()->create();

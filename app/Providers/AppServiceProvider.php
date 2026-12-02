@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Modules\Identity\Claims\IdentityClaimsResolver;
+use App\Modules\Identity\Actions\ResetIdentityUserPassword;
 use App\Layouts\IdentityAuthLayout;
 use App\Http\Middleware\EnsureIdentityIsActive;
 use Bambamboole\LaravelOidc\Server\Scopes\Contracts\ClaimsResolver;
+use Bambamboole\LaravelOidc\Server\Shared\Users\ResetUserPassword;
 use Illuminate\Support\ServiceProvider;
 use Lattice\Core\Facades\Lattice;
 
@@ -16,6 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(ResetUserPassword::class, ResetIdentityUserPassword::class);
+
         $screenMiddleware = (array) config('oidc.routes.screen_middleware', []);
         $this->app['config']->set('oidc.routes.screen_middleware', [
             ...$screenMiddleware,

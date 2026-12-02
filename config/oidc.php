@@ -310,10 +310,10 @@ return [
     // which raises the `update_password` required action and holds the login
     // until the user picks a new one.
     'password_policy' => [
-        'min_length' => 8,
-        'mixed_case' => false,
-        'numbers' => false,
-        'symbols' => false,
+        'min_length' => 12,
+        'mixed_case' => true,
+        'numbers' => true,
+        'symbols' => true,
         'uncompromised' => false,
         'history' => 0,
         'max_age_days' => null,

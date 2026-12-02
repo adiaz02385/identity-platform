@@ -4,12 +4,21 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OrganizationAdminController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\EnsureOrganizationAdministrator;
 use App\Http\Middleware\EnsureIdentityIsActive;
 use App\Http\Middleware\EnsureAdministrator;
 use App\Models\PlatformSetting;
 
 Route::redirect('/', '/portal');
+
+Route::get('/profile', [ProfileController::class, 'index'])
+    ->middleware(['auth:identity', EnsureIdentityIsActive::class])
+    ->name('profile');
+
+Route::post('/profile/password', [ProfileController::class, 'updatePassword'])
+    ->middleware(['auth:identity', EnsureIdentityIsActive::class, 'throttle:5,1'])
+    ->name('profile.password.update');
 
 Route::get('/portal', function (Request $request) {
     $user = $request->user('identity');

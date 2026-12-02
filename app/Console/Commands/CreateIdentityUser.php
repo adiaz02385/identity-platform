@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use Bambamboole\LaravelOidc\Server\Shared\Realms\Settings\PasswordPolicy;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\text;
 
@@ -34,8 +36,13 @@ class CreateIdentityUser extends Command
         $familyName = text('Apellido');
         $initialPassword = password('Contraseña inicial (mínimo 12 caracteres)');
 
-        if (mb_strlen($initialPassword) < 12) {
-            $this->components->error('La contraseña debe tener al menos 12 caracteres.');
+        $validator = Validator::make(
+            ['password' => $initialPassword],
+            ['password' => ['required', 'string', 'max:128', PasswordPolicy::fromConfig()->rule()]],
+        );
+
+        if ($validator->fails()) {
+            $this->components->error($validator->errors()->first('password'));
 
             return self::FAILURE;
         }
@@ -44,13 +51,12 @@ class CreateIdentityUser extends Command
             'given_name' => $givenName,
             'family_name' => $familyName,
             'email' => $email,
-            'email_verified_at' => now(),
             'password' => Hash::make($initialPassword),
             'role' => $this->option('admin') ? 'superadmin' : 'member',
             'is_active' => true,
         ]);
 
-        $this->components->info('Cuenta creada. En el primer acceso se exigirá configurar MFA.');
+        $this->components->info('Cuenta creada. En el primer acceso deberá confirmar el correo y configurar MFA.');
 
         return self::SUCCESS;
     }
