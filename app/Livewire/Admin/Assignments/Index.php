@@ -33,6 +33,13 @@ final class Index extends Component
     public function updatedScope(): void { $this->resetPage(); }
     public function updatedPerPage(): void { if (! in_array($this->perPage, [10, 25, 50], true)) $this->perPage = 10; $this->resetPage(); }
 
+    public function openAssignModal(): void
+    {
+        $this->authorizeAdministrator();
+        $this->resetValidation();
+        $this->dispatch('modal-show', name: 'admin-assignment-form');
+    }
+
     public function assign(AssignmentAdministration $service): void
     {
         $actor = $this->authorizeAdministrator();
