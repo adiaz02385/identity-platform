@@ -17,6 +17,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             DemoPortalSeeder::class,
             PlatformBrandingSeeder::class,
+            InitialAdministratorSeeder::class,
         ]);
 
         // Real accounts are created through the administrator workflow.
