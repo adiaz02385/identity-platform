@@ -21,16 +21,8 @@ class OrganizationAdminController
         abort_unless($organization->is_active, 404);
 
         return view('organizations.admin', [
-            'organization' => $organization->load([
-                'users' => fn ($query) => $query->with('applications')->orderBy('family_name')->orderBy('given_name'),
-                'applications' => fn ($query) => $query->where('applications.is_active', true)->wherePivot('is_active', true)->orderBy('applications.name'),
-            ]),
-            'assignments' => ApplicationAssignment::query()->with(['user', 'application'])
-                ->where('organization_id', $organization->id)->orderBy('created_at')->get(),
+            'organization' => $organization,
             'platformSetting' => PlatformSetting::current(),
-            'availableUsers' => User::query()->where('is_active', true)->where('role', 'member')
-                ->whereDoesntHave('organizations', fn ($query) => $query->whereKey($organization->id))
-                ->orderBy('family_name')->orderBy('given_name')->get(),
             'securityEvents' => DB::table('security_events')
                 ->leftJoin('users', 'users.id', '=', 'security_events.user_id')
                 ->where(function ($query) use ($organization): void {
@@ -54,6 +46,7 @@ class OrganizationAdminController
         ]);
         $user = User::query()->findOrFail($data['user_id']);
         abort_unless($user->is_active && $user->role === 'member', 422, 'Solo se pueden agregar cuentas de usuario activas.');
+        abort_unless($user->organizations()->doesntExist(), 404);
         abort_if($organization->users()->whereKey($user->id)->exists(), 409, 'La cuenta ya pertenece a esta organización.');
 
         $organization->users()->attach($user->id, ['role' => $data['role']]);

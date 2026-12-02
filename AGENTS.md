@@ -29,6 +29,15 @@
 - Los administradores organizacionales solo pueden gestionar miembros, roles y accesos de su propia organización. Mantener al menos un administrador activo en cada organización.
 - Al migrar asignaciones existentes, conservar su organización y crear la habilitación correspondiente; mapear el antiguo rol global `admin` a `superadmin`. La reversión debe detenerse si las asignaciones múltiples no caben en el esquema anterior.
 
+## Panel administrativo reactivo
+
+- Mantener Livewire 4 y Flux UI para CRUD administrativo; conservar React/Inertia en las rutas de autenticación que dependen de Lattice.
+- Cada componente debe volver a autorizar al actor en servidor en render y acciones. Los identificadores de organización recibidos por componentes organizacionales deben estar bloqueados y las consultas de miembros, aplicaciones y asignaciones deben filtrar por esa organización.
+- Paginar, buscar, filtrar y ordenar en PostgreSQL; permitir solo columnas de ordenamiento y tamaños de página conocidos. No cargar catálogos completos en el controlador del dashboard.
+- Delegar escrituras globales a servicios de `app/Modules/Administration`; registrar auditoría en la misma transacción que la mutación cuando corresponda.
+- Conservar los índices únicos parciales de asignaciones globales y organizacionales. No editar migraciones históricas para esta interfaz ni asumir que SQLite reproduce su comportamiento.
+- Mantener la protección del último administrador activo bajo bloqueo transaccional de la fila de organización.
+
 ## Auditoría, sesiones y recuperación
 
 - Persistir en PostgreSQL los eventos OIDC y las acciones administrativas, con actor, evento, resultado, fecha, dirección IP y contexto mínimo.
