@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Modules\Security\Audit\DatabaseAuditSink;
 use Bambamboole\LaravelOidc\Server\Credentials\RecoveryCodeProvider;
 use Bambamboole\LaravelOidc\Server\Credentials\TotpFactorProvider;
-use Bambamboole\LaravelOidc\Server\Credentials\WebAuthnFactorProvider;
 use Bambamboole\LaravelOidc\Server\SigningKeys\DatabaseSigningKeyStore;
 
 // Two kinds of values live here. A key is per-realm exactly when a Realm
@@ -295,9 +294,8 @@ return [
         'factors' => [
             TotpFactorProvider::class,
             RecoveryCodeProvider::class,
-            WebAuthnFactorProvider::class,
         ],
-        'challenge_providers' => ['totp', 'webauthn'],
+        'challenge_providers' => ['totp'],
         'totp_secret_length' => 16,
         'totp_window' => 1,
         'recovery_codes' => 8,

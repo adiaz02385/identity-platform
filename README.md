@@ -13,6 +13,8 @@ Proveedor de identidad OIDC y portal de aplicaciones en Laravel 13. Está prepar
 - Docker Compose con persistencia para PostgreSQL, Redis y certificados TLS de Caddy.
 - Worker de colas Redis y scheduler para depurar registros OIDC expirados.
 
+La aplicación de autenticación es el único método MFA configurable; los códigos de recuperación se mantienen como respaldo. Las llaves de acceso y de seguridad registradas anteriormente ya no se aceptan: quienes solo tengan una llave deberán configurar TOTP en su próximo inicio de sesión.
+
 ## Requisitos del servidor
 
 - Oracle Linux 9 o compatible, Docker Engine y Docker Compose v2.

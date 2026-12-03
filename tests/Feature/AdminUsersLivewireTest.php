@@ -187,6 +187,41 @@ class AdminUsersLivewireTest extends TestCase
         $this->assertDatabaseMissing('application_assignments', ['id' => $assignment->id]);
     }
 
+    public function test_assignment_selectors_search_active_records_on_the_server(): void
+    {
+        $admin = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
+        $user = User::factory()->create(['given_name' => 'Alicia', 'family_name' => 'Ejemplo', 'is_active' => true]);
+        User::factory()->create(['given_name' => 'Alicia', 'family_name' => 'Inactiva', 'is_active' => false]);
+        $application = Application::query()->create(['name' => 'Portal buscado', 'slug' => 'portal-buscado', 'url' => 'https://portal.example.test']);
+        Application::query()->create(['name' => 'Portal inactivo', 'slug' => 'portal-inactivo', 'url' => 'https://inactive.example.test', 'is_active' => false]);
+        $organization = Organization::query()->create(['name' => 'Empresa buscada', 'slug' => 'empresa-buscada']);
+        Organization::query()->create(['name' => 'Empresa inactiva', 'slug' => 'empresa-inactiva', 'is_active' => false]);
+
+        Livewire::actingAs($admin, 'identity')->test(AssignmentsIndex::class)
+            ->set('userSearch', 'Alicia Ejemplo')
+            ->set('applicationSearch', 'Portal')
+            ->set('organizationSearch', 'Empresa')
+            ->assertViewHas('users', fn ($users) => $users->pluck('id')->all() === [$user->id])
+            ->assertViewHas('applications', fn ($applications) => $applications->pluck('id')->all() === [$application->id])
+            ->assertViewHas('organizations', fn ($organizations) => $organizations->pluck('id')->all() === [$organization->id]);
+    }
+
+    public function test_assignment_rejects_an_unselected_organization_search(): void
+    {
+        $admin = User::factory()->create(['role' => 'superadmin', 'is_active' => true]);
+        $user = User::factory()->create(['is_active' => true]);
+        $application = Application::query()->create(['name' => 'Portal', 'slug' => 'portal', 'url' => 'https://portal.example.test']);
+
+        Livewire::actingAs($admin, 'identity')->test(AssignmentsIndex::class)
+            ->set('userId', $user->id)
+            ->set('applicationId', $application->id)
+            ->set('organizationId', 'unselected')
+            ->call('assign')
+            ->assertHasErrors(['organizationId' => 'uuid']);
+
+        $this->assertDatabaseMissing('application_assignments', ['user_id' => $user->id, 'application_id' => $application->id]);
+    }
+
     public function test_administrative_pages_render_their_livewire_modules(): void
     {
         $this->withoutVite();

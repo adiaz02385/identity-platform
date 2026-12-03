@@ -50,6 +50,7 @@ final class Index extends Component
         ], [
             'userId.required' => 'Selecciona un usuario.',
             'applicationId.required' => 'Selecciona una aplicación.',
+            'organizationId.uuid' => 'Selecciona una organización o el acceso general.',
             'organizationId.exists' => 'La organización seleccionada ya no está disponible.',
         ]);
 
@@ -95,7 +96,8 @@ final class Index extends Component
             ->orderByDesc('created_at')->paginate($this->perPage);
 
         $users = User::query()->where('is_active', true)->where(fn (Builder $query) => $query
-            ->where('email', 'ilike', '%'.$this->userSearch.'%')->orWhere('given_name', 'ilike', '%'.$this->userSearch.'%')->orWhere('family_name', 'ilike', '%'.$this->userSearch.'%'))
+            ->where('email', 'ilike', '%'.$this->userSearch.'%')->orWhere('given_name', 'ilike', '%'.$this->userSearch.'%')->orWhere('family_name', 'ilike', '%'.$this->userSearch.'%')
+            ->orWhereRaw("concat_ws(' ', given_name, family_name) ilike ?", ['%'.$this->userSearch.'%']))
             ->orderBy('family_name')->limit(20)->get(['id', 'given_name', 'family_name', 'email']);
         $applications = Application::query()->where('is_active', true)->where('name', 'ilike', '%'.$this->applicationSearch.'%')->orderBy('name')->limit(20)->get(['id', 'name']);
         $organizations = Organization::query()->where('is_active', true)->where('name', 'ilike', '%'.$this->organizationSearch.'%')->orderBy('name')->limit(20)->get(['id', 'name']);
